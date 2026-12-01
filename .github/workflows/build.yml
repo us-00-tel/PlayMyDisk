@@ -1,0 +1,133 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          set -o pipefail
+          xcodegen generate 2>&1 | tee build.log
+
+      - name: Build (unsigned archive)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project AudioPlayer.xcodeproj \
+            -scheme AudioPlayer \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/AudioPlayer.xcarchive \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            PMD_DOWNLOAD_PAGE="https://github.com/${{ github.repository }}/releases/latest" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee -a build.log | tail -n 60
+
+      - name: Show compiler errors
+        if: failure()
+        run: |
+          echo "===== ОШИБКИ КОМПИЛЯЦИИ ====="
+          grep -n "error:" build.log | sort -u | head -n 80 || echo "Строк с error: не найдено, смотри шаг Build"
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/AudioPlayer.xcarchive/Products/Applications/AudioPlayer.app Payload/
+          zip -qry PlayMyDisk.ipa Payload
+          ls -lh PlayMyDisk.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayMyDisk-ipa
+          path: PlayMyDisk.ipa
+          if-no-files-found: error
+
+      # Постоянная страница загрузки: Releases → latest (ссылка для друзей)
+      - name: Publish release
+        continue-on-error: true
+        run: |
+          # Описание релиза: первый раздел CHANGELOG.md («что нового») + ссылка на установку
+          {
+            echo "PlayMyDisk, сборка ${{ github.run_number }}"
+            echo
+            if [ -f CHANGELOG.md ]; then
+              awk '/^## /{n++} n==1' CHANGELOG.md
+              echo
+              echo "Вся история изменений / Full changelog: ${{ github.server_url }}/${{ github.repository }}/blob/main/CHANGELOG.md"
+              echo
+            fi
+            echo "Установка — см. README на главной странице репозитория. / How to install — see README on the repository main page."
+          } > release-notes.md
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest PlayMyDisk.ipa --clobber
+            gh release edit latest --title "PlayMyDisk (сборка ${{ github.run_number }})" --notes-file release-notes.md
+          else
+            gh release create latest PlayMyDisk.ipa --title "PlayMyDisk (сборка ${{ github.run_number }})" --notes-file release-notes.md
+          fi
+
+      # Модульные тесты логики очереди (True Shuffle, повтор) на симуляторе.
+      # Не мешают выпуску ipa: результат попадает в tests.txt в ветке ci-logs.
+      - name: Unit tests (simulator)
+        continue-on-error: true
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "Simulator: $SIM"
+          set -o pipefail
+          xcodebuild test \
+            -project AudioPlayer.xcodeproj \
+            -scheme AudioPlayer \
+            -destination "id=$SIM" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee test.log | grep -E "Test Suite|Test Case .* failed|error:|Executed" | tail -n 80
+
+      # Короткий отчёт о сборке кладётся в ветку ci-logs, чтобы ошибки можно было прочитать без входа в GitHub
+      - name: Publish build log
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf /tmp/cilog && mkdir -p /tmp/cilog && cd /tmp/cilog
+          echo "run=${{ github.run_number }} sha=${{ github.sha }} status=${{ job.status }} date=$(date -u +%FT%TZ)" > status.txt
+          LOG="$GITHUB_WORKSPACE/build.log"
+          if [ -f "$LOG" ]; then
+            grep "error:" "$LOG" | sort -u | head -n 300 > errors.txt || true
+            grep "warning:" "$LOG" | sort -u | head -n 300 > warnings.txt || true
+            tail -n 200 "$LOG" > tail.txt || true
+          fi
+          TLOG="$GITHUB_WORKSPACE/test.log"
+          if [ -f "$TLOG" ]; then
+            grep -E "Test Suite '.*' (passed|failed)|Test Case .* (passed|failed)|Executed [0-9]+ test|error:|TEST (SUCCEEDED|FAILED)" "$TLOG" | head -n 200 > tests.txt || true
+          else
+            echo "Тесты не запускались" > tests.txt
+          fi
+          git init -q -b ci-logs
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "CI log, run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-logs
