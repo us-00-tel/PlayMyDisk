@@ -461,7 +461,7 @@ struct TrackListView: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10))
                             .foregroundStyle(palette.secondaryText)
-                        Button(parts[index]) {
+                        Button(LibraryPaths.displayName(ofFolderComponent: parts[index])) {
                             onOpenFolder(parts[0...index].joined(separator: "/"))
                         }
                     }
@@ -488,11 +488,17 @@ struct TrackListView: View {
             onOpenFolder(full)
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "folder.fill")
+                let isLinkedRoot = LinkedFolders.isLinked(name)
+                Image(systemName: isLinkedRoot ? "folder.badge.person.crop" : "folder.fill")
                     .foregroundStyle(palette.accent)
                     .frame(width: 32)
-                Text(name)
+                Text(LibraryPaths.displayName(ofFolderComponent: name))
                     .foregroundStyle(palette.text)
+                if isLinkedRoot {
+                    Image(systemName: "link")
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.secondaryText)
+                }
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12))
@@ -513,10 +519,22 @@ struct TrackListView: View {
             } label: {
                 Label(isBooks ? tr("Снять отметку «Аудиокниги»") : tr("Пометить как «Аудиокниги»"), systemImage: "book")
             }
-            Button(role: .destructive) {
-                folderToDelete = full
-            } label: {
-                Label(tr("Удалить папку с устройства…"), systemImage: "trash")
+            if LinkedFolders.isLinked(name) && (folderPath ?? "").isEmpty {
+                // Подключённую папку не удаляем — только отключаем, файлы остаются на месте
+                Button(role: .destructive) {
+                    Task {
+                        await container.library.unlinkFolder(key: name)
+                        onToast(tr("Папка отключена, файлы остались на месте"))
+                    }
+                } label: {
+                    Label(tr("Отключить папку"), systemImage: "link.badge.plus")
+                }
+            } else {
+                Button(role: .destructive) {
+                    folderToDelete = full
+                } label: {
+                    Label(tr("Удалить папку с устройства…"), systemImage: "trash")
+                }
             }
         }
     }

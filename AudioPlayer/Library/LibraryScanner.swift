@@ -28,26 +28,44 @@ enum LibraryScanner {
         }
     }
 
-    /// Рекурсивно находит все аудиофайлы в Documents.
+    /// Рекурсивно находит все аудиофайлы в Documents и в подключённых папках (со всеми подпапками).
     static func scanDocuments() -> [ScannedFile] {
         let fm = FileManager.default
-        let root = LibraryPaths.documents
-        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
-        guard let enumerator = fm.enumerator(
-            at: root,
-            includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .ubiquitousItemDownloadingStatusKey]
 
         var result: [ScannedFile] = []
-        while let item = enumerator.nextObject() as? URL {
-            guard AudioFormats.isSupported(item) else { continue }
-            let values = try? item.resourceValues(forKeys: Set(keys))
-            guard values?.isRegularFile == true else { continue }
-            guard let relative = LibraryPaths.relativePath(for: item), !relative.isEmpty else { continue }
-            // Файлы, оставшиеся в Inbox, в библиотеку не берём
-            if relative.hasPrefix("Inbox/") { continue }
-            result.append(ScannedFile(relativePath: relative, size: Int64(values?.fileSize ?? 0)))
+        var roots: [(key: String?, url: URL)] = [(nil, LibraryPaths.documents)]
+        roots += LinkedFolders.shared.openRoots.map { (Optional($0.key), $0.url) }
+
+        for root in roots {
+            guard let enumerator = fm.enumerator(
+                at: root.url,
+                includingPropertiesForKeys: keys,
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+            let rootPath = root.url.resolvingSymlinksInPath().path
+            while let item = enumerator.nextObject() as? URL {
+                guard AudioFormats.isSupported(item) else { continue }
+                let values = try? item.resourceValues(forKeys: Set(keys))
+                guard values?.isRegularFile == true else { continue }
+                // Файл в iCloud ещё не скачан — просим iOS скачать его
+                // VERIFY: поведение файлов iCloud Drive в подключённой папке проверить на телефоне
+                if let status = values?.ubiquitousItemDownloadingStatus, status != .current {
+                    try? fm.startDownloadingUbiquitousItem(at: item)
+                }
+                let relative: String
+                if let key = root.key {
+                    let full = item.resolvingSymlinksInPath().path
+                    guard full.hasPrefix(rootPath + "/") else { continue }
+                    relative = key + "/" + String(full.dropFirst(rootPath.count + 1))
+                } else {
+                    guard let rel = LibraryPaths.relativePath(for: item), !rel.isEmpty else { continue }
+                    // Файлы, оставшиеся в Inbox, в библиотеку не берём
+                    if rel.hasPrefix("Inbox/") { continue }
+                    relative = rel
+                }
+                result.append(ScannedFile(relativePath: relative, size: Int64(values?.fileSize ?? 0)))
+            }
         }
         return result
     }
@@ -58,6 +76,10 @@ enum LibraryScanner {
         let dir = LibraryPaths.url(forRelative: folder)
         guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { return [] }
         var result: [String] = []
+        // В корне «Музыки» подключённые папки идут первыми
+        if folder.isEmpty {
+            result += LinkedFolders.shared.openRoots.map(\.key)
+        }
         for name in names {
             if name.hasPrefix(".") { continue }
             if folder.isEmpty && name == "Inbox" { continue }
@@ -67,6 +89,9 @@ enum LibraryScanner {
                 result.append(name)
             }
         }
-        return result.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let linked = result.filter { LinkedFolders.isLinked($0) }
+        let local = result.filter { !LinkedFolders.isLinked($0) }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return linked + local
     }
 }

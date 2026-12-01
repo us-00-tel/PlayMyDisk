@@ -1,6 +1,21 @@
 # PlayMyDisk
 
-Оффлайн-аудиоплеер для iPhone: своя музыка и аудиокниги из файлов, без подписок и интернета.
+Оффлайн-плеер для iPhone, который играет вашу музыку с вашего устройства, для настоящих олдов.
+
+**Наши фичи:**
+- 🚫 Без рекламы
+- 👤 Без регистрации
+- ✈️ Без интернета
+- 🎲 Настоящий случайный порядок
+- 📁 Подключение папок с музыкой без копирования — со всеми подпапками
+- 📶 Музыка с компьютера по Wi-Fi
+- 🔎 Удобный поиск
+- 📚 Аудиокниги
+- 🎛 Выравнивание громкости между треками
+- 🌙 Таймер сна с мягким выключением
+- 💧 Выталкивание воды из динамика
+- 🌍 12 языков: Русский, English, 繁體中文, 日本語, Español, Deutsch, Français, Português, हिन्दी, العربية, বাংলা, Bahasa Indonesia. Язык подбирается по языку iPhone автоматически, арабский — справа налево.
+
 *(English version below.)*
 
 ## Что нужно для установки
@@ -30,7 +45,9 @@
 
 ## Как добавить музыку
 
-- Кнопка **+** в приложении — выбор файлов из «Файлов», iCloud Drive и других облаков.
+- Кнопка **+** → **«Подключить папку (без копирования)»** — выберите свою папку с музыкой (например, в «Файлы» → «На iPhone»). Плеер играет прямо из неё вместе со всеми подпапками и не занимает лишнего места. Новые файлы в папке подхватываются сами.
+- Кнопка **+** → «Скопировать файлы в плеер» — для файлов из облаков, почты и мессенджеров.
+- Если раньше музыка копировалась в плеер, а потом вы подключили папку с теми же песнями — плеер предложит удалить копии. История, «Супер!», закладки и плейлисты сохранятся.
 - Приложение «Файлы» → «На iPhone» → папка **PlayMyDisk** — можно копировать музыку прямо туда.
 - В любом приложении: «Поделиться» → «Открыть в PlayMyDisk».
 
@@ -45,7 +62,21 @@
 
 # PlayMyDisk (English)
 
-An offline audio player for iPhone: your own music and audiobooks from files, no subscriptions, no internet.
+An offline player for iPhone that plays your music from your own device — for true old-schoolers.
+
+**Features:**
+- 🚫 No ads
+- 👤 No sign-up
+- ✈️ No internet
+- 🎲 True shuffle
+- 📁 Link music folders without copying — with all subfolders
+- 📶 Music from your computer over Wi-Fi
+- 🔎 Handy search
+- 📚 Audiobooks
+- 🎛 Volume leveling between tracks
+- 🌙 Sleep timer with a soft fade-out
+- 💧 Eject water from the speaker
+- 🌍 12 languages: Русский, English, 繁體中文, 日本語, Español, Deutsch, Français, Português, हिन्दी, العربية, বাংলা, Bahasa Indonesia. The language follows your iPhone automatically; Arabic is right-to-left.
 
 ## Requirements
 
@@ -74,7 +105,9 @@ An offline audio player for iPhone: your own music and audiobooks from files, no
 
 ## Adding music
 
-- The **+** button in the app picks files from Files, iCloud Drive and other cloud providers.
+- **+** → **“Link a folder (no copying)”** — pick your music folder (e.g. Files → On My iPhone). The player plays right from it, with all subfolders, and takes no extra space. New files in the folder are picked up automatically.
+- **+** → “Copy files into the player” — for files from clouds, mail and messengers.
+- If music was copied into the player earlier and you then link a folder with the same songs, the player offers to delete the copies. History, “Super!”, bookmarks and playlists are kept.
 - Files app → "On My iPhone" → **PlayMyDisk** folder — copy music straight there.
 - In any app: Share → "Open in PlayMyDisk".
 

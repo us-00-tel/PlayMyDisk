@@ -2,6 +2,20 @@
 
 Свежие изменения — сверху. Текст первого раздела автоматически попадает в описание релиза на GitHub.
 
+## 02.12.2026
+
+**По-русски**
+- «Подключить папку»: кнопка «+» → «Подключить папку (без копирования)». Плеер играет музыку прямо из вашей папки вместе со всеми подпапками и не копирует её к себе — место на телефоне не тратится. Новые файлы в папке подхватываются при обновлении библиотеки.
+- Если в плеере уже лежат копии песен из подключённой папки, он предложит их удалить. История прослушиваний, «Супер!», закладки и плейлисты переносятся на файлы из папки.
+- «Настройки → Библиотека и плейлисты → Подключённые папки»: список папок с числом треков, подключение, отключение (файлы остаются на месте) и удаление копий.
+- Описание на GitHub переписано: коротко о главных возможностях.
+
+**In English**
+- “Link a folder”: “+” → “Link a folder (no copying)”. The player plays music right from your folder, with all subfolders, without copying it — no extra space used. New files in the folder are picked up when the library refreshes.
+- If the player already holds copies of songs from the linked folder, it offers to delete them. Play history, “Super!”, bookmarks and playlists move over to the folder's files.
+- “Settings → Library and playlists → Linked folders”: folders with track counts, link, unlink (files stay in place) and delete copies.
+- The GitHub description was rewritten: a short list of the main features.
+
 ## 01.12.2026
 
 **По-русски**

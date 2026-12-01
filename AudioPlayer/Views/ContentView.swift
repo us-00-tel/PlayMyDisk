@@ -19,6 +19,11 @@ struct ContentView: View {
     @State private var selectedList: ListID = .all
     @State private var didRestoreList = false
     @State private var showImporter = false
+    /// Что выбираем в окне выбора: папку для подключения или файлы для копирования.
+    @State private var importFolders = false
+    @State private var showAddChoice = false
+    /// Найдены копии песен из подключённой папки — предложить удалить.
+    @State private var copiesOffer: (count: Int, size: Int64)?
     @State private var showSettings = false
     @State private var menuTarget: MenuTarget?
     @State private var addTarget: AddTarget?
@@ -60,7 +65,7 @@ struct ContentView: View {
             PlayerPanel(
                 playback: playback,
                 currentRowNumber: currentRowNumber,
-                onImport: { showImporter = true },
+                onImport: { showAddChoice = true },
                 onSettings: { showSettings = true },
                 onBookmark: addBookmark,
                 onBookmarksList: { showBookmarks = true },
@@ -129,12 +134,44 @@ struct ContentView: View {
                 selectedList = .all
             }
         }
+        .confirmationDialog(tr("Добавить музыку"), isPresented: $showAddChoice, titleVisibility: .visible) {
+            Button(tr("Подключить папку (без копирования)")) {
+                importFolders = true
+                showImporter = true
+            }
+            Button(tr("Скопировать файлы в плеер")) {
+                importFolders = false
+                showImporter = true
+            }
+            Button(tr("Отмена"), role: .cancel) {}
+        } message: {
+            Text(tr("Подключённая папка играет прямо со своего места вместе со всеми подпапками и не занимает лишнего места. Копирование подходит для файлов из облаков, почты и мессенджеров."))
+        }
         .fileImporter(
             isPresented: $showImporter,
-            allowedContentTypes: AudioFormats.importTypes,
-            allowsMultipleSelection: true
+            allowedContentTypes: importFolders ? [.folder] : AudioFormats.importTypes,
+            allowsMultipleSelection: !importFolders
         ) { result in
-            handleImport(result)
+            if importFolders {
+                handleLinkFolder(result)
+            } else {
+                handleImport(result)
+            }
+        }
+        .alert(
+            tr("Удалить копии?"),
+            isPresented: Binding(get: { copiesOffer != nil }, set: { if !$0 { copiesOffer = nil } })
+        ) {
+            Button(tr("Удалить копии"), role: .destructive) {
+                let removed = container.library.removeCopiesOfLinked()
+                showToast(tr("Удалено копий: %@", "\(removed)"))
+                copiesOffer = nil
+            }
+            Button(tr("Оставить"), role: .cancel) {
+                copiesOffer = nil
+            }
+        } message: {
+            Text(tr("В папке плеера лежат копии песен из подключённой папки: %@ (%@). Их можно удалить и освободить место — история, «Супер!», закладки и плейлисты сохранятся.", "\(copiesOffer?.count ?? 0)", ByteCountFormatter.string(fromByteCount: copiesOffer?.size ?? 0, countStyle: .file)))
         }
         .sheet(item: $menuTarget) { target in
             FileActionsSheet(
@@ -389,6 +426,28 @@ struct ContentView: View {
         let time = playback.engine.computeCurrentTime()
         bookmarkNote = ""
         bookmarkForNote = container.library.addBookmark(to: track, time: time, note: "")
+    }
+
+    /// Подключение папки пользователя (без копирования).
+    private func handleLinkFolder(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            Task {
+                guard let count = await container.library.linkFolder(url) else {
+                    showToast(tr("Не удалось подключить папку"))
+                    return
+                }
+                showToast(tr("Папка «%@» подключена, треков: %@", url.lastPathComponent, "\(count)"))
+                selectedList = .folder("")
+                let copies = container.library.copiesOfLinkedCount
+                if copies > 0 {
+                    copiesOffer = (copies, container.library.copiesOfLinkedSize)
+                }
+            }
+        case .failure(let error):
+            showToast(tr("Не удалось выбрать папку: %@", "\(error.localizedDescription)"))
+        }
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {

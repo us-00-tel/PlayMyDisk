@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Звук и воспроизведение
 
@@ -201,6 +202,8 @@ struct LibrarySettingsView: View {
                 Text(tr("Если выключено — при добавлении такой же композиции появится уведомление с номером строки, и повтор не добавится."))
             }
 
+            LinkedFoldersSection(container: container)
+
             Section(tr("Добавление файлов")) {
                 Picker(tr("Куда добавлять новые"), selection: $insertAtStart.withHaptic()) {
                     Text(tr("В конец")).tag(false)
@@ -343,5 +346,92 @@ struct PlaylistsManagerView: View {
         }
         .moveDisabled(true)
         .deleteDisabled(true)
+    }
+}
+
+
+/// «Подключённые папки»: музыка играет прямо из папки пользователя, без копий.
+struct LinkedFoldersSection: View {
+    let container: AppContainer
+
+    @State private var folders: [LinkedFolders.Folder] = LinkedFolders.shared.all
+    @State private var showPicker = false
+    @State private var unlinkTarget: LinkedFolders.Folder?
+    @State private var working = false
+    @State private var resultText: String?
+
+    var body: some View {
+        Section {
+            ForEach(folders) { folder in
+                HStack {
+                    Label(folder.name, systemImage: "folder.badge.person.crop")
+                    Spacer()
+                    let count = container.library.tracks.filter { $0.relativePath.hasPrefix(LinkedFolders.key(for: folder.id) + "/") }.count
+                    Text(tr("треков: %@", "\(count)"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .swipeActions {
+                    Button(tr("Отключить"), role: .destructive) {
+                        unlinkTarget = folder
+                    }
+                }
+            }
+            Button {
+                Haptics.tap()
+                showPicker = true
+            } label: {
+                Label(tr("Подключить папку…"), systemImage: "plus")
+            }
+            .disabled(working)
+            let copies = container.library.copiesOfLinkedCount
+            if copies > 0 {
+                Button(role: .destructive) {
+                    Haptics.tap()
+                    let removed = container.library.removeCopiesOfLinked()
+                    resultText = tr("Удалено копий: %@", "\(removed)")
+                } label: {
+                    LabeledContent(
+                        tr("Удалить копии из папки плеера"),
+                        value: "\(copies) · \(ByteCountFormatter.string(fromByteCount: container.library.copiesOfLinkedSize, countStyle: .file))"
+                    )
+                }
+            }
+        } header: {
+            Text(tr("Подключённые папки"))
+        } footer: {
+            Text(tr("Музыка из подключённой папки играет прямо с её места вместе со всеми подпапками и не копируется. Отключение папки не удаляет файлы. Смахните папку влево, чтобы отключить."))
+        }
+        .fileImporter(isPresented: $showPicker, allowedContentTypes: [.folder]) { result in
+            guard case .success(let url) = result else { return }
+            working = true
+            Task {
+                let count = await container.library.linkFolder(url)
+                folders = LinkedFolders.shared.all
+                working = false
+                resultText = count.map { tr("Папка «%@» подключена, треков: %@", url.lastPathComponent, "\($0)") } ?? tr("Не удалось подключить папку")
+            }
+        }
+        .alert(
+            tr("Отключить папку?"),
+            isPresented: Binding(get: { unlinkTarget != nil }, set: { if !$0 { unlinkTarget = nil } })
+        ) {
+            Button(tr("Отключить"), role: .destructive) {
+                guard let folder = unlinkTarget else { return }
+                Task {
+                    await container.library.unlinkFolder(key: LinkedFolders.key(for: folder.id))
+                    folders = LinkedFolders.shared.all
+                }
+                unlinkTarget = nil
+            }
+            Button(tr("Отмена"), role: .cancel) { unlinkTarget = nil }
+        } message: {
+            Text(tr("Файлы в папке останутся на месте. Треки этой папки уйдут из плеера вместе с историей прослушиваний и строками в плейлистах."))
+        }
+        .alert(tr("Готово"), isPresented: Binding(get: { resultText != nil }, set: { if !$0 { resultText = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(resultText ?? "")
+        }
     }
 }

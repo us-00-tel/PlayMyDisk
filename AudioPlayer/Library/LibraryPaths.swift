@@ -17,14 +17,26 @@ enum LibraryPaths {
     /// Полный путь по относительному ("" — сама папка Documents).
     static func url(forRelative relative: String) -> URL {
         if relative.isEmpty { return documents }
+        // Файл из подключённой папки пользователя
+        if LinkedFolders.isLinked(relative) {
+            return LinkedFolders.shared.url(forRelative: relative)
+                ?? documents.appendingPathComponent(".unavailable").appendingPathComponent(relative)
+        }
         return documents.appendingPathComponent(relative)
+    }
+
+    /// Имя папки для показа: подключённые папки показываются своим настоящим именем.
+    static func displayName(ofFolderComponent component: String) -> String {
+        LinkedFolders.shared.displayName(forKey: component) ?? component
     }
 
     /// Относительный путь для файла внутри Documents; nil — если файл снаружи.
     static func relativePath(for url: URL) -> String? {
         let root = documents.path
         let full = url.resolvingSymlinksInPath().path
-        guard full.hasPrefix(root) else { return nil }
+        guard full.hasPrefix(root) else {
+            return LinkedFolders.shared.relativePath(for: url)
+        }
         var rel = String(full.dropFirst(root.count))
         while rel.hasPrefix("/") { rel.removeFirst() }
         return rel

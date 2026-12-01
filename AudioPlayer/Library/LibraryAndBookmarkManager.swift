@@ -128,6 +128,15 @@ final class LibraryAndBookmarkManager {
             }
         }
 
+        // Подключённая папка временно недоступна (нет доступа, не открылась) —
+        // её треки не трогаем, иначе пропали бы история и плейлисты
+        let openKeys = Set(LinkedFolders.shared.openRoots.map(\.key))
+        orphans.removeAll { record in
+            guard LinkedFolders.isLinked(record.relativePath) else { return false }
+            let key = String(record.relativePath.split(separator: "/", maxSplits: 1).first ?? "")
+            return !openKeys.contains(key)
+        }
+
         // Файлы, которых больше нет нигде, убираем из базы вместе с закладками
         let removedCount = orphans.count
         for record in orphans {
@@ -152,6 +161,95 @@ final class LibraryAndBookmarkManager {
             rescanRequestedWhileBusy = false
             await rescan()
         }
+    }
+
+    // MARK: - Подключённые папки
+
+    /// Подключает папку пользователя (со всеми подпапками) и находит в ней музыку.
+    /// Возвращает число найденных в ней треков или nil, если подключить не удалось.
+    func linkFolder(_ url: URL) async -> Int? {
+        guard let key = LinkedFolders.shared.link(url) else { return nil }
+        await rescan()
+        return tracks.filter { $0.relativePath.hasPrefix(key + "/") }.count
+    }
+
+    /// Отключает папку. Файлы в ней остаются, треки уходят из библиотеки.
+    func unlinkFolder(key: String) async {
+        LinkedFolders.shared.unlink(key: key)
+        // Треки отключённой папки теперь «исчезнувшие» — пересканирование уберёт их
+        await rescan()
+        let leftovers = tracks.filter { $0.relativePath.hasPrefix(key + "/") }
+        for record in leftovers {
+            ArtworkCache.remove(for: record.uid)
+            context.delete(record)
+        }
+        if !leftovers.isEmpty {
+            saveContext("unlink")
+            reloadTracks()
+        }
+    }
+
+    /// Пары «копия в папке плеера → тот же файл в подключённой папке» (по отпечатку).
+    private func copyPairs() -> [(copy: TrackRecord, original: TrackRecord)] {
+        let linked = tracks.filter { LinkedFolders.isLinked($0.relativePath) && !$0.fingerprint.isEmpty }
+        var byFingerprint: [String: TrackRecord] = [:]
+        for record in linked where byFingerprint[record.fingerprint] == nil {
+            byFingerprint[record.fingerprint] = record
+        }
+        return tracks.compactMap { record in
+            guard !LinkedFolders.isLinked(record.relativePath),
+                  !record.fingerprint.isEmpty,
+                  let original = byFingerprint[record.fingerprint] else { return nil }
+            return (record, original)
+        }
+    }
+
+    /// Сколько копий в папке плеера дублируют файлы подключённых папок.
+    var copiesOfLinkedCount: Int { copyPairs().count }
+
+    /// Сколько места занимают эти копии, байт.
+    var copiesOfLinkedSize: Int64 { copyPairs().reduce(0) { $0 + $1.copy.fileSize } }
+
+    /// Удаляет копии из папки плеера. История, «Супер!», закладки и плейлисты
+    /// переходят на файл в подключённой папке. Возвращает число удалённых копий.
+    func removeCopiesOfLinked() -> Int {
+        var removed = 0
+        for pair in copyPairs() {
+            let copy = pair.copy
+            let original = pair.original
+            let copyURL = copy.fileURL
+            // Запись копии (с историей) переезжает на оригинал, запись оригинала сливается с ней
+            copy.playCount += original.playCount
+            if let date = original.lastPlayedAt, date > (copy.lastPlayedAt ?? .distantPast) {
+                copy.lastPlayedAt = date
+            }
+            if original.isSuper && !copy.isSuper {
+                copy.isSuper = true
+                copy.superAt = original.superAt
+            }
+            for entry in original.entries {
+                entry.track = copy
+            }
+            for bookmark in original.bookmarks {
+                bookmark.track = copy
+            }
+            let originalPath = original.relativePath
+            let originalName = original.fileName
+            ArtworkCache.remove(for: original.uid)
+            context.delete(original)
+            copy.relativePath = originalPath
+            copy.fileName = originalName
+            do {
+                try FileManager.default.removeItem(at: copyURL)
+                removed += 1
+            } catch {
+                AppLogger.shared.log("folders", "Не удалось удалить копию \(copyURL.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        saveContext("removeCopies")
+        reloadTracks()
+        AppLogger.shared.log("folders", "Удалено копий: \(removed)")
+        return removed
     }
 
     /// Заново извлекает обложки для треков, у которых они пропали из кэша

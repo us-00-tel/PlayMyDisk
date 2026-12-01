@@ -80,7 +80,7 @@ struct TagEditorView: View {
                     LabeledContent(tr("Битрейт / частота"), value: technicalLine)
                     LabeledContent(tr("Длительность"), value: TimeText.format(track.duration))
                     LabeledContent(tr("Размер"), value: ByteCountFormatter.string(fromByteCount: track.fileSize, countStyle: .file))
-                    LabeledContent(tr("Папка"), value: track.folderPath.isEmpty ? tr("Музыка") : tr("Музыка › ") + track.folderPath.replacingOccurrences(of: "/", with: " › "))
+                    LabeledContent(tr("Папка"), value: track.folderPath.isEmpty ? tr("Музыка") : tr("Музыка › ") + track.folderPath.split(separator: "/").map { LibraryPaths.displayName(ofFolderComponent: String($0)) }.joined(separator: " › "))
                     LabeledContent(tr("Прослушиваний"), value: "\(track.playCount)")
                 }
             }
