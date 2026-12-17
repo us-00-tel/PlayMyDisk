@@ -147,7 +147,7 @@ final class QueueAndPlaylistManager {
         case .playlist(let uid):
             return playlist(withUID: uid)?.sortMode ?? .custom
         case .all, .folder:
-            return listState(for: list.key, create: false)?.sortMode ?? .alphabetical
+            return listState(for: list.key, create: false)?.sortMode ?? .artist
         }
     }
 

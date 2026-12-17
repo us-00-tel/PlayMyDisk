@@ -35,8 +35,12 @@ final class LibraryAndBookmarkManager {
     }
 
     /// Треки в папке (относительный путь, "" — корень), по имени файла.
+    /// Треки папки вместе со всеми её подпапками. В корне — только файлы самого корня
+    /// (всё сразу и так показывает вкладка «Все треки»).
     func tracksInFolder(_ folder: String) -> [TrackRecord] {
-        tracks.filter { $0.folderPath == folder }
+        guard !folder.isEmpty else { return tracks.filter { $0.folderPath.isEmpty } }
+        let prefix = folder + "/"
+        return tracks.filter { $0.folderPath == folder || $0.folderPath.hasPrefix(prefix) }
     }
 
     /// Подпапки в папке.

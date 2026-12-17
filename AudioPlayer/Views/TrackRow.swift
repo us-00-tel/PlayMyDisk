@@ -33,7 +33,8 @@ struct TrackRow: View {
                     number
                         .frame(width: 32, alignment: .trailing)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.displayTitle)
+                        // Крупно — исполнитель, мельче — название (без тега — наоборот)
+                        Text(track.artist.isEmpty ? track.displayTitle : track.artist)
                             .font(.system(size: 15, weight: isCurrent ? .bold : .medium))
                             .foregroundStyle(palette.text)
                             .lineLimit(1)
@@ -43,7 +44,7 @@ struct TrackRow: View {
                                     .font(.system(size: 10))
                                     .accessibilityLabel(tr("Защищённый файл"))
                             }
-                            Text(track.artist.isEmpty ? tr("Неизвестный исполнитель") : track.artist)
+                            Text(track.artist.isEmpty ? tr("Неизвестный исполнитель") : track.displayTitle)
                                 .lineLimit(1)
                         }
                         .font(.system(size: 13))

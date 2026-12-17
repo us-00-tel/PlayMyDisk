@@ -135,7 +135,7 @@ struct ContentView: View {
             }
         }
         .confirmationDialog(tr("Добавить музыку"), isPresented: $showAddChoice, titleVisibility: .visible) {
-            Button(tr("Подключить папку (без копирования)")) {
+            Button(tr("Подключить папку…")) {
                 importFolders = true
                 showImporter = true
             }

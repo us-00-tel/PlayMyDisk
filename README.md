@@ -45,7 +45,7 @@
 
 ## Как добавить музыку
 
-- Кнопка **+** → **«Подключить папку (без копирования)»** — выберите свою папку с музыкой (например, в «Файлы» → «На iPhone»). Плеер играет прямо из неё вместе со всеми подпапками и не занимает лишнего места. Новые файлы в папке подхватываются сами.
+- Кнопка **+** → **«Подключить папку»** — выберите свою папку с музыкой (например, в «Файлы» → «На iPhone»). Плеер играет прямо из неё вместе со всеми подпапками и не занимает лишнего места. Новые файлы в папке подхватываются сами.
 - Кнопка **+** → «Скопировать файлы в плеер» — для файлов из облаков, почты и мессенджеров.
 - Если раньше музыка копировалась в плеер, а потом вы подключили папку с теми же песнями — плеер предложит удалить копии. История, «Супер!», закладки и плейлисты сохранятся.
 - Приложение «Файлы» → «На iPhone» → папка **PlayMyDisk** — можно копировать музыку прямо туда.
@@ -105,7 +105,7 @@ An offline player for iPhone that plays your music from your own device — for 
 
 ## Adding music
 
-- **+** → **“Link a folder (no copying)”** — pick your music folder (e.g. Files → On My iPhone). The player plays right from it, with all subfolders, and takes no extra space. New files in the folder are picked up automatically.
+- **+** → **“Link a folder”** — pick your music folder (e.g. Files → On My iPhone). The player plays right from it, with all subfolders, and takes no extra space. New files in the folder are picked up automatically.
 - **+** → “Copy files into the player” — for files from clouds, mail and messengers.
 - If music was copied into the player earlier and you then link a folder with the same songs, the player offers to delete the copies. History, “Super!”, bookmarks and playlists are kept.
 - Files app → "On My iPhone" → **PlayMyDisk** folder — copy music straight there.
